@@ -5,6 +5,27 @@ import Foundation
 import XCTest
 
 final class DoctorCoreSimulatorCommandTests: XCTestCase {
+
+    func testDoctorRetriesAndCachesTransientSimulatorRuntimeEnumerationFailure() throws {
+        let temp = try makeTempDirectory()
+        let stateRoot = temp.appendingPathComponent("state")
+        let fakeTools = try makeFakeToolEnvironment(scenario: .transientSimulatorRuntimeListFailure)
+
+        let result = try runDoctorCommand(stateRoot: stateRoot, environment: fakeTools.env)
+
+        XCTAssertEqual(result.cli.status, 0, "stderr: \(result.cli.stderr)")
+        XCTAssertEqual(result.overallStatus, "pass")
+        XCTAssertEqual(try result.check("global.iphonesimulator_runtime_compatible")["status"] as? String, "pass")
+        XCTAssertEqual(try result.check("global.simulator_runtime_installed")["status"] as? String, "pass")
+        XCTAssertEqual(try result.check("global.simulator_runtime_unavailable")["status"] as? String, "pass")
+        XCTAssertEqual(try result.check("global.runtime_dyld_cache_state")["status"] as? String, "pass")
+
+        let runtimeProbeCalls = try String(contentsOf: fakeTools.log)
+            .split(separator: "\n")
+            .filter { $0 == "xcrun simctl list runtimes --json" }
+        XCTAssertEqual(runtimeProbeCalls.count, 2)
+    }
+
     func testDoctorFailsWhenNoAvailableSimulatorRuntimeIsInstalled() throws {
         let temp = try makeTempDirectory()
         let stateRoot = temp.appendingPathComponent("state")

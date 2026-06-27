@@ -429,6 +429,14 @@ fields as additive, preserve the full JSON in logs, and make control-flow
 decisions from `state`, `result_class`, `overall_status`, `dry_run`,
 `candidate_count`, and `deleted_count`.
 
+CoreSimulator-dependent doctor checks keep probes bounded. Runtime checks retry
+one transient `xcrun simctl list runtimes --json` failure before reporting a
+warning or failure, then reuse the successful runtime probe across related
+checks in the same run. The runner-contention check filters out
+XCSteward-managed child commands whose arguments point at XCSteward job
+artifacts, while still warning on unrelated local `xcodebuild`, `xctest`, or
+`simctl` activity.
+
 ### Environment overrides
 
 Use `--state-root <path>` for a specific state directory. Default:

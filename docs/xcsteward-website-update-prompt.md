@@ -37,6 +37,26 @@ Update the website to reflect the current XCSteward developer experience from
   - `submit --env KEY=VALUE`
   - `cleanup --caches`
 
+## New Doctor Readiness And Contention Behavior To Surface
+
+This is a small accuracy update, not a new hero message. Surface it only where
+the website already discusses doctor, readiness checks, or shared-Mac
+contention:
+
+- `doctor` retries one transient `xcrun simctl list runtimes --json` failure
+  before reporting a warning or failure.
+- A successful runtime probe is cached for the rest of that doctor run, so
+  sibling runtime checks do not make repeated CoreSimulator runtime probes or
+  produce inconsistent results from the same transient failure.
+- The runner-contention check ignores XCSteward-managed child `xcodebuild`
+  processes whose arguments point at `.xcsteward/jobs/` or
+  `Application Support/XCSteward/jobs/`.
+- It should still be clear that unrelated local `xcodebuild`, `xctest`, or
+  `simctl` activity is reported as contention and should be routed through
+  XCSteward or allowed to finish.
+- Do not imply XCSteward repairs broken or missing runtimes; it is a bounded
+  readiness probe with one retry for transient enumeration failure.
+
 ## New Simulator Bootstrap Diagnosis To Surface
 
 XCSteward now makes pre-XCTest simulator/bootstrap failures explicit instead of

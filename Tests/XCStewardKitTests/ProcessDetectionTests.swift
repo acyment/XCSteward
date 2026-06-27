@@ -63,4 +63,15 @@ final class ProcessDetectionTests: XCTestCase {
             policy: .doctor
         ))
     }
+
+    func testDoctorIgnoresXCStewardManagedChildProcesses() {
+        XCTAssertFalse(RunnerProcessDetector.isCompeting(
+            command: "xcodebuild -project Demo.xcodeproj -derivedDataPath /Users/me/repo/.xcsteward/jobs/83ea268c-7a4b-43ff-a8c7-ea06e48a35a4/derived-data build-for-testing",
+            policy: .doctor
+        ))
+        XCTAssertFalse(RunnerProcessDetector.isCompeting(
+            command: "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -derivedDataPath /Users/me/Library/Application Support/XCSteward/jobs/8fcddb2e-712d-49fe-8459-fe130f1a06be/derived-data test",
+            policy: .doctor
+        ))
+    }
 }

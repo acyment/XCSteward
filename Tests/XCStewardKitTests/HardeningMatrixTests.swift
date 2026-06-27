@@ -237,6 +237,11 @@ final class HardeningMatrixTests: XCTestCase {
             "Doctor fails with a non-auto-fixable environment error when the selected Xcode SDK and installed iOS Simulator runtime do not match"
         ),
         (
+            "doctor-transient-runtime-probe-retry",
+            "DoctorCoreSimulatorCommandTests/testDoctorRetriesAndCachesTransientSimulatorRuntimeEnumerationFailure",
+            "Doctor retries one transient `simctl list runtimes --json` failure"
+        ),
+        (
             "doctor-unavailable-runtime-warning",
             "DoctorCoreSimulatorCommandTests/testDoctorWarnsWhenInstalledSimulatorRuntimeIsUnavailable",
             "Doctor warns when installed iOS Simulator runtimes are unavailable"
@@ -275,6 +280,11 @@ final class HardeningMatrixTests: XCTestCase {
             "doctor-competing-runner-process-warning",
             "DoctorStateHealthCommandTests/testDoctorWarnsWhenCompetingLocalRunnerProcessesAreDetected",
             "Doctor warns when unrelated local `xcodebuild`, `xctest`, or `simctl` activity is detected"
+        ),
+        (
+            "doctor-ignores-xcsteward-child-process",
+            "DoctorStateHealthCommandTests/testDoctorIgnoresXCStewardManagedXcodebuildChildWhenCheckingRunnerContention",
+            "Doctor ignores XCSteward-managed child `xcodebuild` processes"
         ),
         (
             "doctor-process-listing-unavailable",

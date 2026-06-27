@@ -34,6 +34,10 @@ extension FakeToolScripts {
               cat <<'TXT'
             42420 xcodebuild -scheme Demo test
             TXT
+            elif [[ "$SCENARIO" == "xcsteward_managed_xcodebuild_process" ]]; then
+              cat <<'TXT'
+            42420 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project /Users/me/repo/App.xcodeproj -scheme Demo -destination id=SIM-123 -derivedDataPath /Users/me/repo/.xcsteward/jobs/83ea268c-7a4b-43ff-a8c7-ea06e48a35a4/derived-data build-for-testing
+            TXT
             elif [[ "$SCENARIO" == "xcodebuildmcp_process" ]]; then
               cat <<'TXT'
             42420 npm exec xcodebuildmcp@latest mcp

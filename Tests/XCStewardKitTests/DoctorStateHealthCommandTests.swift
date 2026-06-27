@@ -30,6 +30,18 @@ final class DoctorStateHealthCommandTests: XCTestCase {
         XCTAssertEqual(contention["status"] as? String, "pass")
     }
 
+    func testDoctorIgnoresXCStewardManagedXcodebuildChildWhenCheckingRunnerContention() throws {
+        let temp = try makeTempDirectory()
+        let stateRoot = temp.appendingPathComponent("state")
+        let fakeTools = try makeFakeToolEnvironment(scenario: .xcstewardManagedXcodebuildProcess)
+
+        let result = try runDoctorCommand(stateRoot: stateRoot, environment: fakeTools.env)
+
+        XCTAssertEqual(result.cli.status, 0, "stderr: \(result.cli.stderr)")
+        let contention = try result.check("global.concurrent_runner_contention")
+        XCTAssertEqual(contention["status"] as? String, "pass")
+    }
+
     func testDoctorFailsWhenStaleSimulatorLeaseExists() throws {
         let temp = try makeTempDirectory()
         let stateRoot = temp.appendingPathComponent("state")

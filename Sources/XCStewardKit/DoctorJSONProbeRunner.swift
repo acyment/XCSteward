@@ -9,15 +9,39 @@ enum DoctorProbeFailure: Error {
     case invalidJSON
 }
 
-struct DoctorJSONProbeRunner {
+final class DoctorJSONProbeRunner {
     let environment: AppEnvironment
 
+    private var simulatorRuntimesProbeCache: Result<[CoreSimulatorRuntimeProbe], DoctorProbeFailure>?
+
+    init(environment: AppEnvironment) {
+        self.environment = environment
+    }
+
     func runSimulatorRuntimesProbe() throws -> Result<[CoreSimulatorRuntimeProbe], DoctorProbeFailure> {
+        if let simulatorRuntimesProbeCache {
+            return simulatorRuntimesProbeCache
+        }
+
+        let result = try simulatorRuntimesProbe(timeout: 10)
+        let finalResult: Result<[CoreSimulatorRuntimeProbe], DoctorProbeFailure>
+        switch result {
+        case .success:
+            finalResult = result
+        case .failure:
+            finalResult = try simulatorRuntimesProbe(timeout: 20)
+        }
+
+        simulatorRuntimesProbeCache = finalResult
+        return finalResult
+    }
+
+    private func simulatorRuntimesProbe(timeout: TimeInterval) throws -> Result<[CoreSimulatorRuntimeProbe], DoctorProbeFailure> {
         switch try runDecodableJSONProbe(
             CoreSimulatorRuntimeListProbe.self,
             tool: "xcrun",
             arguments: ["simctl", "list", "runtimes", "--json"],
-            timeout: 10
+            timeout: timeout
         ) {
         case .success(let probe):
             return .success(probe.runtimes)

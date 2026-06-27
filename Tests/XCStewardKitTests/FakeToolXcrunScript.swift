@@ -41,6 +41,11 @@ extension FakeToolScripts {
                 exit 0
               fi
               if [[ "$1" == "list" && "$2" == "runtimes" && "$3" == "--json" ]]; then
+                if [[ "$SCENARIO" == "transient_simulator_runtime_list_failure" && ! -f "$ROOT/runtimes-failed-once" ]]; then
+                  touch "$ROOT/runtimes-failed-once"
+                  echo "CoreSimulatorService temporarily unavailable" >&2
+                  exit 70
+                fi
                 if [[ "$SCENARIO" == "no_available_simulator_runtime" ]]; then
                   cat <<'JSON'
             {"runtimes":[{"identifier":"com.apple.CoreSimulator.SimRuntime.tvOS-18-0","name":"tvOS 18.0","isAvailable":true}]}

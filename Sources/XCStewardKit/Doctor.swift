@@ -54,9 +54,7 @@ final class DoctorEngine {
         DoctorXcodeEnvironment(environment: environment)
     }
 
-    private var coreSimulatorHealth: DoctorCoreSimulatorHealth {
-        DoctorCoreSimulatorHealth(environment: environment)
-    }
+    private lazy var coreSimulatorHealth = DoctorCoreSimulatorHealth(environment: environment)
 
     private var projectPreflight: DoctorProjectPreflight {
         DoctorProjectPreflight(environment: environment, store: store)

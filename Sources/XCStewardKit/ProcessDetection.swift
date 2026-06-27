@@ -86,7 +86,15 @@ enum RunnerProcessDetector {
     }
 
     private static func isXCStewardOwned(_ command: String) -> Bool {
-        executableNames(in: command).contains("xcsteward") || command.contains("ps -Ao pid,command")
+        if executableNames(in: command).contains("xcsteward") || command.contains("ps -Ao pid,command") {
+            return true
+        }
+        if command.contains("/.xcsteward/jobs/") || command.contains("/Application Support/XCSteward/jobs/") {
+            return true
+        }
+        return commandTokens(in: command).contains { token in
+            token.contains("/.xcsteward/jobs/") || token.contains("/Application Support/XCSteward/jobs/")
+        }
     }
 
     private static func executableNames(in processLine: String) -> Set<String> {

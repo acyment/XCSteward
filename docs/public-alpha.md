@@ -119,6 +119,13 @@ timeout = 120
 Prefer `mode = "serial"` for first use. Increase worker counts only after
 `doctor` passes and a live smoke job succeeds on the target host.
 
+`doctor` keeps readiness probes bounded but avoids overreacting to one transient
+CoreSimulator runtime enumeration failure: it retries `xcrun simctl list
+runtimes --json` once and reuses a successful runtime probe across related
+checks. Its runner-contention check ignores XCSteward-managed child processes
+whose arguments point at XCSteward job artifacts; unrelated local `xcodebuild`,
+`xctest`, or `simctl` activity still produces a warning.
+
 ## Agent Workflow
 
 Agents should submit, poll, and report artifact paths rather than rerunning
