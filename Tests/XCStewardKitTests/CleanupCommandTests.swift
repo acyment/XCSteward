@@ -215,6 +215,99 @@ final class CleanupCommandTests: XCTestCase {
         XCTAssertEqual(error["message"] as? String, "cleanup --caches cannot combine with job cleanup filters")
     }
 
+    func testCleanupInteractiveConfirmDeletesEligibleJobs() throws {
+        let temp = try makeTempDirectory()
+        let stateRoot = temp.appendingPathComponent("state")
+        let terminal = FakeTerminal(isInteractive: true, answer: true)
+        let environment = AppEnvironment(paths: AppPaths(stateRoot: stateRoot), terminal: terminal)
+        let store = try StateStore(environment: environment)
+        try seedCleanupJob(store: store, stateRoot: stateRoot, id: "old-job", createdAt: 1, finishedAt: 2)
+
+        var app = XCStewardApp(environment: environment)
+        let status = try app.run(arguments: [
+            "xcsteward",
+            "--state-root", stateRoot.path,
+            "cleanup",
+            "--older-than", "0s",
+            "--keep-last", "0",
+        ])
+
+        XCTAssertEqual(status, 0)
+        XCTAssertEqual(terminal.confirmCallCount, 1)
+        XCTAssertNil(try store.fetchJob(id: "old-job"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stateRoot.appendingPathComponent("jobs/old-job").path))
+    }
+
+    func testCleanupInteractiveDeclineKeepsJobs() throws {
+        let temp = try makeTempDirectory()
+        let stateRoot = temp.appendingPathComponent("state")
+        let terminal = FakeTerminal(isInteractive: true, answer: false)
+        let environment = AppEnvironment(paths: AppPaths(stateRoot: stateRoot), terminal: terminal)
+        let store = try StateStore(environment: environment)
+        try seedCleanupJob(store: store, stateRoot: stateRoot, id: "old-job", createdAt: 1, finishedAt: 2)
+
+        var app = XCStewardApp(environment: environment)
+        let status = try app.run(arguments: [
+            "xcsteward",
+            "--state-root", stateRoot.path,
+            "cleanup",
+            "--older-than", "0s",
+            "--keep-last", "0",
+        ])
+
+        XCTAssertEqual(status, 0)
+        XCTAssertEqual(terminal.confirmCallCount, 1)
+        XCTAssertNotNil(try store.fetchJob(id: "old-job"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: stateRoot.appendingPathComponent("jobs/old-job").path))
+    }
+
+    func testCleanupInteractiveWithoutCandidatesDoesNotPrompt() throws {
+        let temp = try makeTempDirectory()
+        let stateRoot = temp.appendingPathComponent("state")
+        let terminal = FakeTerminal(isInteractive: true, answer: true)
+        let environment = AppEnvironment(paths: AppPaths(stateRoot: stateRoot), terminal: terminal)
+        let store = try StateStore(environment: environment)
+        // keep-last 1 protects the only terminal job, so nothing is eligible.
+        try seedCleanupJob(store: store, stateRoot: stateRoot, id: "old-job", createdAt: 1, finishedAt: 2)
+
+        var app = XCStewardApp(environment: environment)
+        let status = try app.run(arguments: [
+            "xcsteward",
+            "--state-root", stateRoot.path,
+            "cleanup",
+            "--older-than", "0s",
+            "--keep-last", "1",
+        ])
+
+        XCTAssertEqual(status, 0)
+        XCTAssertEqual(terminal.confirmCallCount, 0)
+        XCTAssertNotNil(try store.fetchJob(id: "old-job"))
+    }
+
+    func testCleanupJSONNeverPromptsEvenWhenInteractive() throws {
+        let temp = try makeTempDirectory()
+        let stateRoot = temp.appendingPathComponent("state")
+        let terminal = FakeTerminal(isInteractive: true, answer: true)
+        let environment = AppEnvironment(paths: AppPaths(stateRoot: stateRoot), terminal: terminal)
+        let store = try StateStore(environment: environment)
+        try seedCleanupJob(store: store, stateRoot: stateRoot, id: "old-job", createdAt: 1, finishedAt: 2)
+
+        var app = XCStewardApp(environment: environment)
+        let status = try app.run(arguments: [
+            "xcsteward",
+            "--state-root", stateRoot.path,
+            "cleanup",
+            "--older-than", "0s",
+            "--keep-last", "0",
+            "--json",
+        ])
+
+        XCTAssertEqual(status, 0)
+        XCTAssertEqual(terminal.confirmCallCount, 0, "--json must stay non-interactive")
+        XCTAssertNotNil(try store.fetchJob(id: "old-job"), "dry run must not delete")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: stateRoot.appendingPathComponent("jobs/old-job").path))
+    }
+
     func testCleanupServiceIgnoresTerminalJobOutsideJobsRoot() throws {
         let temp = try makeTempDirectory()
         let stateRoot = temp.appendingPathComponent("state")
@@ -279,6 +372,24 @@ final class CleanupCommandTests: XCTestCase {
         XCTAssertNotNil(try store.fetchJob(id: "symlink-job"))
         XCTAssertTrue(FileManager.default.fileExists(atPath: symlinkDirectory.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: outsideArtifact.path))
+    }
+}
+
+private final class FakeTerminal: TerminalPrompting {
+    let isInteractive: Bool
+    let answer: Bool
+    private(set) var confirmCallCount = 0
+    private(set) var lastPrompt: String?
+
+    init(isInteractive: Bool, answer: Bool) {
+        self.isInteractive = isInteractive
+        self.answer = answer
+    }
+
+    func confirm(_ message: String) -> Bool {
+        confirmCallCount += 1
+        lastPrompt = message
+        return answer
     }
 }
 

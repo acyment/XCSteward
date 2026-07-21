@@ -418,7 +418,10 @@ public struct XCStewardApp {
           \(executableName) [--state-root <path>] cleanup [options]
 
         Options:
-          --apply                 Delete selected terminal jobs. Defaults to dry-run.
+          --apply                 Delete selected items without prompting. With neither
+                                  --apply nor --dry-run, an interactive terminal previews
+                                  the plan and asks to confirm; non-interactive callers
+                                  (--json, pipes, redirects) default to a dry run.
           --dry-run               Report selected terminal jobs without deleting.
           --caches                Select XCSteward-owned cache/evidence files instead of jobs.
           --older-than <duration> Select terminal jobs older than this age. Default: 7d.
@@ -827,17 +830,46 @@ public struct XCStewardApp {
         }
 
         let cleanupService = CleanupService(environment: environment)
-        let report: CleanupReport
-        if caches {
-            report = try cleanupService.cleanupCaches(dryRun: !apply)
-        } else {
-            report = try cleanupService.cleanupTerminalJobs(
+        func performCleanup(dryRun: Bool) throws -> CleanupReport {
+            if caches {
+                return try cleanupService.cleanupCaches(dryRun: dryRun)
+            }
+            return try cleanupService.cleanupTerminalJobs(
                 store: store,
                 olderThanSeconds: olderThan,
                 keepLast: keepLast,
                 maxTotalBytes: maxTotalBytes,
-                dryRun: !apply
+                dryRun: dryRun
             )
+        }
+
+        // Decide whether to actually delete. Explicit flags always win. Otherwise an
+        // interactive terminal previews the plan and asks for confirmation, while every
+        // non-interactive caller (--json, pipes, redirects) falls back to a safe dry run
+        // so nothing is ever deleted without an explicit human "yes" or --apply.
+        let report: CleanupReport
+        if apply {
+            report = try performCleanup(dryRun: false)
+        } else if dryRunFlag || json || !environment.terminal.isInteractive {
+            report = try performCleanup(dryRun: true)
+        } else {
+            let preview = try performCleanup(dryRun: true)
+            let selectedCount = caches ? preview.cacheCandidateCount : preview.candidateCount
+            if selectedCount == 0 {
+                report = preview
+            } else {
+                let freeing = cleanupFormatBytes(caches ? preview.cacheSelectedBytes : preview.selectedBytes)
+                let scope = caches
+                    ? "\(selectedCount) cache item(s)"
+                    : "\(selectedCount) terminal job(s) (keeping the \(keepLast) newest)"
+                let prompt = "About to delete \(scope), freeing \(freeing).\nProceed? [y/N] "
+                if environment.terminal.confirm(prompt) {
+                    report = try performCleanup(dryRun: false)
+                } else {
+                    FileHandle.standardError.write(Data("Aborted; nothing deleted.\n".utf8))
+                    return 0
+                }
+            }
         }
         if json {
             FileHandle.standardOutput.write(try jsonData(report))
@@ -847,6 +879,9 @@ public struct XCStewardApp {
                 let bytes = candidate.bytes.map(String.init) ?? "unknown"
                 print("\(candidate.kind) \(candidate.reason) \(bytes) \(candidate.path)")
             }
+            if report.cacheCandidateCount > 0 {
+                print("Nothing deleted (dry run). Re-run with --apply to delete these \(report.cacheCandidateCount) item(s).")
+            }
         } else if caches {
             print("Deleted \(report.cacheDeletedCount) cache item(s)")
         } else if report.dryRun {
@@ -855,10 +890,20 @@ public struct XCStewardApp {
                 let bytes = candidate.bytes.map(String.init) ?? "unknown"
                 print("\(candidate.jobID) \(candidate.state.rawValue) \(candidate.reason) \(bytes) \(candidate.jobDirectory)")
             }
+            if report.candidateCount > 0 {
+                print("Nothing deleted (dry run). Re-run with --apply to free \(cleanupFormatBytes(report.selectedBytes)).")
+            }
         } else {
-            print("Deleted \(report.deletedCount) terminal job(s)")
+            print("Deleted \(report.deletedCount) terminal job(s) (\(cleanupFormatBytes(report.selectedBytes)) freed)")
         }
         return 0
+    }
+
+    private func cleanupFormatBytes(_ bytes: Int64) -> String {
+        let formatter = ByteCountFormatter()
+        formatter.allowedUnits = [.useKB, .useMB, .useGB]
+        formatter.countStyle = .file
+        return formatter.string(fromByteCount: bytes)
     }
 
     private func parseCleanupDuration(_ value: String) throws -> TimeInterval {

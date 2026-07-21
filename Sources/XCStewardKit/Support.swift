@@ -479,6 +479,33 @@ public final class ProcessToolRunner: ToolRunning {
     }
 }
 
+public protocol TerminalPrompting {
+    /// True only when both stdin and stdout are attached to an interactive terminal,
+    /// i.e. there is a human who can answer a prompt. Pipes, redirects, and `--json`
+    /// consumers are all non-interactive.
+    var isInteractive: Bool { get }
+    /// Writes `message` to stderr, reads one line from stdin, and returns true for an
+    /// affirmative ("y"/"yes", case-insensitive) answer. EOF or anything else is false.
+    func confirm(_ message: String) -> Bool
+}
+
+public struct SystemTerminal: TerminalPrompting {
+    public init() {}
+
+    public var isInteractive: Bool {
+        isatty(STDIN_FILENO) != 0 && isatty(STDOUT_FILENO) != 0
+    }
+
+    public func confirm(_ message: String) -> Bool {
+        FileHandle.standardError.write(Data(message.utf8))
+        guard let line = readLine(strippingNewline: true) else {
+            return false
+        }
+        let normalized = line.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return normalized == "y" || normalized == "yes"
+    }
+}
+
 public struct AppEnvironment {
     public var paths: AppPaths
     public var fileSystem: FileSystem
@@ -486,6 +513,7 @@ public struct AppEnvironment {
     public var uuidProvider: UUIDProviding
     public var processInfo: ProcessInfoProviding
     public var toolRunner: ToolRunning
+    public var terminal: TerminalPrompting
 
     public init(
         paths: AppPaths,
@@ -493,7 +521,8 @@ public struct AppEnvironment {
         clock: Clock = SystemClock(),
         uuidProvider: UUIDProviding = SystemUUIDProvider(),
         processInfo: ProcessInfoProviding = SystemProcessInfo(),
-        toolRunner: ToolRunning = ProcessToolRunner()
+        toolRunner: ToolRunning = ProcessToolRunner(),
+        terminal: TerminalPrompting = SystemTerminal()
     ) {
         self.paths = paths
         self.fileSystem = fileSystem
@@ -501,6 +530,7 @@ public struct AppEnvironment {
         self.uuidProvider = uuidProvider
         self.processInfo = processInfo
         self.toolRunner = toolRunner
+        self.terminal = terminal
     }
 }
 
