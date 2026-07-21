@@ -255,11 +255,14 @@ xcsteward cleanup [--dry-run] [--apply] [--older-than 7d] [--keep-last 20] [--ma
 xcsteward cleanup --caches [--dry-run] [--apply] [--json]
 ```
 
-`cleanup` is dry-run by default. It selects terminal jobs under `jobs/`, keeps
-the newest, skips active leases and live PIDs, and respects `--max-total-size`.
-Use `--apply` to delete. `cleanup --caches` switches to XCSteward-owned cache
-items such as doctor retained evidence and host-health snapshots; it does not
-select job evidence.
+`cleanup` never deletes without an explicit go-ahead. Pass `--apply` to delete
+or `--dry-run` to only report; with neither flag, an interactive terminal
+previews the plan and asks to confirm before deleting, while non-interactive
+callers (`--json`, pipes, redirects) default to a dry run. It selects terminal
+jobs under `jobs/`, keeps the newest, skips active leases and live PIDs, and
+respects `--max-total-size`. `cleanup --caches` switches to XCSteward-owned
+cache items such as doctor retained evidence and host-health snapshots; it does
+not select job evidence.
 
 `doctor` reports stale worker and simulator leases. `--fix` removes leases
 owned by dead XCSteward processes without touching active ones. Broad
